@@ -2,6 +2,7 @@ const $ = selector => document.querySelector(selector);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const next = $('#next');
+const back = $('#back');
 const sound = $('#sound');
 const album = $('.book');
 const tracks = [
@@ -39,14 +40,26 @@ function playCurrent() {
 function music(index) {
   const previous = current;
   current = tracks[index];
+  if (previous === current) return;
+  if (!current) {
+    previous?.pause();
+    sound.hidden = true;
+    return;
+  }
+  current.currentTime = 0;
+  current.volume = 1;
   sound.hidden = false;
   // Web Audio allows volume ramps on phones that lock media element volume.
   if (location.protocol !== 'file:' && window.AudioContext) {
     mixer ??= new AudioContext();
-    const gain = mixer.createGain();
-    mixer.createMediaElementSource(current).connect(gain).connect(mixer.destination);
-    gains.set(current, gain);
+    if (!gains.has(current)) {
+      const sourceGain = mixer.createGain();
+      mixer.createMediaElementSource(current).connect(sourceGain).connect(mixer.destination);
+      gains.set(current, sourceGain);
+    }
+    const gain = gains.get(current);
     const now = mixer.currentTime;
+    gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, now + .85);
     if (previous) {
@@ -54,13 +67,17 @@ function music(index) {
       old.cancelScheduledValues(now);
       old.setValueAtTime(old.value, now);
       old.linearRampToValueAtTime(0, now + .8);
-      setTimeout(() => previous.pause(), 850);
+      setTimeout(() => { if (previous !== current) previous.pause(); }, 850);
     }
   } else if (previous) {
     const incoming = current;
     const start = performance.now();
     incoming.volume = 0;
     function fade(now) {
+      if (current !== incoming) {
+        if (previous !== current) previous.pause();
+        return;
+      }
       const amount = Math.max(0, Math.min(1, (now - start) / 850));
       previous.volume = 1 - amount;
       incoming.volume = amount;
@@ -92,106 +109,125 @@ const pages = descriptions.map((alt, index) => {
 });
 
 const palette = ['#ff6c74','#ffc94a','#82d990','#80c4ff','#f699da','#bc9cff','#ffaa5c'];
+const letterColors = ['#d94258','#d78710','#268769','#3073c7','#c74c91','#8157bd','#e35d25'];
+let confettiTimer;
 function greeting() {
+  const title = $('#final h2');
+  title.replaceChildren();
+  const words = title.getAttribute('aria-label').split(' ');
+  const count = words.join('').length;
+  const fall = 1650;
+  const interval = 130;
+  const settleAt = 1100 + (count - 1) * interval + fall;
   let order = 0;
-  for (const word of ['¡Feliz', 'cumpleaños!']) {
+  for (const word of words) {
     const row = document.createElement('span');
-    $('h2').append(row, document.createElement('br'));
+    title.append(row);
     for (const letter of word) {
       const item = document.createElement('i');
       item.textContent = letter;
-      item.style.color = palette[order % palette.length];
+      item.style.color = letterColors[order % letterColors.length];
       row.append(item);
-      const drift = (Math.random() - .5) * 18;
-      const angle = (Math.random() - .5) * 60;
-      if (!reduced) item.animate([
-        { transform: 'translate(' + drift + 'vw,-85vh) rotate(' + angle * 4 + 'deg)' },
-        { transform: 'translate(' + drift / 3 + 'vw,2vh) rotate(' + angle + 'deg)', offset:.8 },
-        { transform: 'translate(' + drift / 3 + 'vw,0) rotate(' + angle + 'deg)' }
-      ], { delay:1500 + order * 125, duration:950, fill:'both', easing:'ease-in' });
-      order++;
+      const delay = 1100 + order++ * interval;
+      if (reduced) continue;
+      const drift = (Math.random() - .5) * 3;
+      const angle = (Math.random() - .5) * 40;
+      const duration = settleAt - delay + 900;
+      const landed = 'translateX(' + drift + 'vw) rotate(' + angle + 'deg)';
+      item.animate([
+        { transform: 'translate(' + drift + 'vw,-110vh) rotate(' + angle * 5 + 'deg)', easing:'ease-in' },
+        { transform: landed + ' translateY(1.5vh)', offset:fall * .86 / duration, easing:'ease-out' },
+        { transform: landed, offset:fall / duration },
+        { transform: landed, offset:(settleAt - delay) / duration, easing:'ease-in-out' },
+        { transform:'none' }
+      ], { delay, duration, fill:'backwards' });
     }
   }
-  if (!reduced) setTimeout(() => {
-    for (const item of $('h2').querySelectorAll('i')) {
-      const drop = item.getAnimations()[0];
-      const transform = getComputedStyle(item).transform;
-      drop?.cancel();
-      item.animate([{transform}, {transform:'none'}], {duration:950,easing:'cubic-bezier(.2,.8,.2,1)'});
-    }
-  }, 4650);
+  if (!reduced) confettiTimer = setTimeout(() => effects('birthday'), settleAt);
 }
 
+// The cover and each page are separate stops in both directions.
+const steps = [
+  { id:'gift' },
+  { id:'cake', track:0 },
+  { id:'birthday', track:0 },
+  { id:'snow', track:1 },
+  { id:'flight', track:2 },
+  { id:'album', track:3 },
+  ...pages.map((_, page) => ({ id:'album', track:3, page })),
+  { id:'doctor', track:4 },
+  { id:'chat', track:4, delay:10000 },
+  { id:'final', track:0, delay:6500 }
+];
 let active = $('#gift');
-let page = 0;
-let timer;
-function arrow(delay = 5000) {
-  clearTimeout(timer);
-  next.disabled = true;
-  timer = setTimeout(() => { next.disabled = false; }, delay);
+let position = 0;
+let locked = false;
+let arrowTimer;
+
+function showAlbum(page) {
+  const open = page !== undefined;
+  album.classList.toggle('open', open);
+  $('.cover').disabled = open;
+  pages.forEach((sheet, i) => {
+    sheet.classList.toggle('turned', open && i < page);
+    sheet.setAttribute('aria-hidden', i !== page);
+  });
 }
+
 function scene(id) {
+  if (active.id === id) return;
   active.inert = true;
   active.classList.remove('active');
   active = $('#' + id);
+  if (id === 'gift' || id === 'cake') active.prepend($('#stars'));
   active.classList.add('active');
   active.inert = false;
   effects(id);
+  if (id === 'final') greeting();
 }
-$('#gift button').onclick = () => {
-  music(0);
-  $('#cake').prepend($('#stars'));
-  scene('cake');
-};
-$('#cake button').onclick = () => {
-  scene('birthday');
-  arrow();
-};
-$('.cover').onclick = () => {
-  $('.cover').disabled = true;
-  album.classList.add('open');
-  arrow();
-};
-$('#doctor button').onclick = () => {
-  music(3);
-  scene('chat');
-  arrow(10000);
-};
-next.onclick = async () => {
-  next.disabled = true;
-  switch (active.id) {
-    case 'birthday':
-      music(1);
-      scene('snow');
-      arrow();
-      break;
-    case 'snow':
-      music(2);
-      scene('flight');
-      arrow();
-      break;
-    case 'flight':
-      scene('album');
-      break;
-    case 'album':
-      if (page < pages.length - 1) {
-        pages[page++].classList.add('turned');
-        arrow();
-      } else {
-        album.classList.remove('open');
-        await wait(reduced ? 0 : 1500);
-        scene('doctor');
-      }
-      break;
-    case 'chat':
-      music(4);
-      scene('final');
-      setTimeout(() => { sound.hidden = true; }, 400);
-      setTimeout(() => { sound.hidden = false; }, 5400);
-      greeting();
-      break;
+
+async function move(direction) {
+  const target = steps[position + direction];
+  if (locked || !target) return;
+  locked = true;
+  clearTimeout(arrowTimer);
+  clearTimeout(confettiTimer);
+  back.disabled = next.disabled = true;
+  const from = active.id;
+  if (from === 'album' && target.id === 'doctor') {
+    album.classList.add('closing');
+    album.classList.remove('open');
+    await wait(reduced ? 0 : 1400);
+    album.classList.remove('closing');
   }
-};
+  position += direction;
+  if (target.id === 'album') {
+    if (from !== 'album') $('#album').classList.toggle('returning', from === 'doctor');
+    showAlbum(target.page);
+  }
+  music(target.track);
+  scene(target.id);
+
+  const interactive = active.querySelector('.object:enabled');
+  arrowTimer = setTimeout(() => {
+    back.disabled = position === 0;
+    next.disabled = position === steps.length - 1 || Boolean(interactive);
+  }, target.delay ?? 5000);
+
+  const transition = { album:from === 'flight' ? 2100 : 1200, flight:2350, chat:1900, doctor:1400 };
+  await wait(reduced ? 220 : transition[target.id] ?? 850);
+  locked = false;
+}
+
+next.onclick = () => move(1);
+back.onclick = () => move(-1);
+$('main').addEventListener('click', event => {
+  if (event.target.closest('.arrow, #sound')) return;
+  // Keep the left edge available even when an object spans the whole screen.
+  const object = event.target.closest('.object:enabled');
+  const openObject = object && (position === 0 || event.detail === 0 || event.clientX >= innerWidth * .4);
+  move(openObject || event.clientX >= innerWidth / 2 ? 1 : -1);
+});
 
 function surface(canvas) {
   const scale = Math.min(devicePixelRatio, 2);
@@ -234,6 +270,7 @@ stars();
 let frame;
 function effects(id) {
   cancelAnimationFrame(frame);
+  $('#weather').classList.toggle('autumn', id === 'album');
   const ctx = surface($('#weather'));
   if (reduced || !['snow','album','birthday'].includes(id)) return;
   const leaves = id === 'album', confetti = id === 'birthday';
@@ -280,5 +317,5 @@ function effects(id) {
 }
 addEventListener('resize', () => {
   stars();
-  if (active.id !== 'birthday') effects(active.id);
+  if (!['birthday','final'].includes(active.id)) effects(active.id);
 });
