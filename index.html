@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080f23">
+  <title>feliz-cumpleanos-agustin</title>
+  <link rel="icon" href="assets/gift.webp">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="assets/gift.webp" as="image">
+  <script defer src="story.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <clipPath id="cake-edge" clipPathUnits="objectBoundingBox">
+        <path transform="scale(.001851852 .003205128)" d="M90 65 L96 54 Q104 47 110 22 Q111 37 124 42 Q141 34 135 0 Q142 18 151 26 Q169 23 180 31 L193 23 L199 12 L205 19 Q218 5 235 18 L244 12 L267 25 Q292 15 305 21 L329 19 L333 4 L340 23 L353 28 Q362 17 378 22 L402 33 L419 49 Q424 34 417 13 Q432 24 437 42 L448 49 Q461 45 462 65 L472 80 Q473 103 448 120 L456 133 L453 150 L464 166 L455 183 L471 201 Q474 217 454 235 Q478 250 451 265 Q434 295 362 301 Q219 313 136 289 Q102 281 107 256 L112 245 L97 231 L100 214 L90 201 L97 186 L92 170 L105 152 L99 137 L108 119 Q89 102 90 65Z"/>
+      </clipPath>
+      <symbol id="pointer" viewBox="0 0 68 54">
+        <path d="M61 46C28 53 6 37 14 7M4 22Q8 13 14 6L25 18" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main>
+    <section id="gift" class="scene night active">
+      <canvas id="stars" aria-hidden="true"></canvas>
+      <h1><span>Para</span>Agustín</h1>
+      <button class="object" aria-label="Abre el regalo">
+        <img src="assets/gift.webp" alt="Regalo con un lazo rojo">
+        <span class="hint"><svg><use href="#pointer"/></svg>Abre el regalo</span>
+      </button>
+    </section>
+    <section id="cake" class="scene night" inert>
+      <button class="object" aria-label="Toca la torta">
+        <img src="assets/1.png" alt="Torta de amor">
+        <span class="hint"><svg><use href="#pointer"/></svg>Toca la torta</span>
+      </button>
+    </section>
+    <section id="birthday" class="scene full" inert>
+      <img src="assets/2.png" alt="¡Feliz cumpleaños! Torta de amor">
+    </section>
+    <section id="snow" class="scene" inert>
+      <div class="collage">
+        <img src="assets/3.png" alt="Feliz cumpleaños en la nieve">
+        <img src="assets/4.png" alt="Agustín">
+        <img src="assets/5.png" alt="Hola bro">
+      </div>
+    </section>
+    <section id="flight" class="scene" inert>
+      <img class="plane" src="assets/plane.webp" alt="">
+      <img class="ticket" src="assets/6.png" alt="Moscú, Dakar, Concepción">
+      <p>Vamos a planificar una reunión</p>
+    </section>
+    <section id="album" class="scene" inert>
+      <img class="maple" src="assets/leaf.webp" alt="">
+      <div class="book">
+        <div class="pages"></div>
+        <button class="object cover" aria-label="Toca para abrir el álbum">
+          <img src="assets/book.webp" alt="Recuerdos">
+          <span class="hint"><svg><use href="#pointer"/></svg>Toca para abrir</span>
+        </button>
+      </div>
+    </section>
+    <section id="doctor" class="scene" inert>
+      <button class="object" aria-label="Toca la bata">
+        <img src="assets/coat.webp" alt="Bata de médico">
+        <span class="hint"><svg><use href="#pointer"/></svg>Toca aquí</span>
+      </button>
+    </section>
+    <section id="chat" class="scene full" inert>
+      <img src="assets/12.png" alt="El mejor doctor del planeta">
+    </section>
+    <section id="final" class="scene" inert>
+      <h2 aria-label="¡Feliz cumpleaños!"></h2>
+    </section>
+    <canvas id="weather" aria-hidden="true"></canvas>
+    <button id="next" aria-label="Siguiente" disabled>
+      <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></svg>
+    </button>
+    <button id="sound" aria-label="Pausar música" hidden>
+      <i></i><i></i><i></i><i></i>
+    </button>
+  </main>
+</body>
+</html>
